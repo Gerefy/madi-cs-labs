@@ -19,6 +19,6 @@ Repository containing my completed laboratory assignments for the **Information 
 ### ⚙️ Build & Run
 
 ```bash
-g++ lab2_variant7.cpp -o lab2.exe
-./lab2.exe
+g++ 1_lab.cpp -o 1_lab.exe
+./1_lab.exe
 ```
