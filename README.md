@@ -4,7 +4,7 @@
 ![VS Code](https://shields.io)
 ![Git](https://shields.io)
 
-Repository containing my completed laboratory assignments for the **Information Systems and Technologies (IS&T)** program at **MADI** (Variant 7).
+Repository containing my completed laboratory assignments for the **Information Systems and Technologies (IS&T)** program at **MADI**.
 
 ### 📂 Directory Structure
 
