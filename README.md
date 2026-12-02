@@ -1,8 +1,8 @@
 #  MADI University Labs
 
-![C++](https://shields.io)
-![VS Code](https://shields.io)
-![Git](https://shields.io)
+![Static Badge](https://img.shields.io/badge/C++-violet?style=for-the-badge)
+![Static Badge](https://img.shields.io/badge/Vc_Code-blue?style=for-the-badge)
+![Static Badge](https://img.shields.io/badge/GIT-green?style=for-the-badge)
 
 Repository containing my completed laboratory assignments for the **Information Systems and Technologies (IS&T)** program at **MADI**.
 
