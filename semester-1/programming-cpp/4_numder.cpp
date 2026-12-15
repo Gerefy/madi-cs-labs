@@ -1,126 +1,92 @@
-// 4
-COORD GetCursorPosition() {
-    CONSOLE_SCREEN_BUFFER_INFO csbi;
-    GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &csbi);
-    return csbi.dwCursorPosition;
-}
-
-void SetCursorPosition(short y, short x) {
-    COORD coord = { x, y };
-    SetConsoleCursorPosition(GetStdHandle(STD_OUTPUT_HANDLE), coord);
-}
-
-void SPACEBACK(int count) {
-    COORD crd = GetCursorPosition();
-    for (int i = 0; i < count; i++) cout << ' ';
-    SetCursorPosition(crd.Y, crd.X);
-}
-
-typedef struct _MATRIX {
-    double nMatrix[MROW][MCOL]{};
-    int nRow{}, nCol{};
-
-    int InputMatrFromKb(int pindx, int pindy);
-    void OutputMatrixGraf(string pstitle, int pindx, int pindy);
-} MATRIX;
-
-int MATRIX::InputMatrFromKb(int pindx, int pindy) {
-    // 1. Ввод количества строк и столбцов с проверкой
-    do {
-        cout << "Введите количество строк (от 1 до " << MROW << "): ";
-        cin >> nRow;
-        if (cin.fail()) {
-            cin.clear();
-            cin.ignore(32767, '\n');
-            nRow = 0;
-        }
-    } while (nRow < 1 || nRow > MROW);
-
-    do {
-        cout << "Введите количество столбцов (от 1 до " << MCOL << "): ";
-        cin >> nCol;
-        if (cin.fail()) {
-            cin.clear();
-            cin.ignore(32767, '\n');
-            nCol = 0;
-        }
-    } while (nCol < 1 || nCol > MCOL);
-
-    cout << "Введите данные матрицы " << nRow << "x" << nCol << "\n";
-    COORD crd = GetCursorPosition();
-    unsigned char ch = 0;
-    char sText[64]{}, sTitle[64] = "Исходная матрица";
-
-    OutputMatrixGraf(sTitle, pindx, pindy);
-
-    // 2. Циклы теперь идут до nRow и nCol вместо MROW и MCOL
-    for (int r = 0; r < nRow; r++) {
-        for (int c = 0; c < nCol; c++) {
-            SetCursorPosition(crd.Y, 0);
-            SPACEBACK(100);
-            sprintf_s(sText, "Matr[%i][%i]=", r + 1, c + 1);
-            cout << sText;
-            cin >> nMatrix[r][c];
-
-            if (cin.fail()) {
-                cout << "Ошибка ввода !!! ESC для выхода из режима ввода ...";
-                ch = _getch();
-                cin.clear();
-                cin.ignore(32767, '\n');
-                if (ch == 27) return 0; // выход по ESC
-                c--; // повторяем ввод этой же ячейки
-                continue;
-            }
-            cin.ignore(32767, '\n');
-            OutputMatrixGraf(sTitle, pindx, pindy);
-        }
-    }
-    return 1;
-}
-
 void MATRIX::OutputMatrixGraf(string pstitle, int pindx, int pindy) {
-    HWND hwnd = GetConsoleWindow();
-    HDC hdc = GetDC(hwnd);
+    HANDLE hwnd = GetStdHandle(STD_OUTPUT_HANDLE);
+    HWND consoleWnd = GetConsoleWindow();
+    HDC hdc = GetDC(consoleWnd);
 
-    int cellW = 70; // ширина ячейки
-    int cellH = 30; // высота ячейки
+    CONSOLE_FONT_INFO confi{};
+    GetCurrentConsoleFont(hwnd, false, &confi);
+    if (confi.dwFontSize.X == 0) confi.dwFontSize.X = 8;
+    if (confi.dwFontSize.Y == 0) confi.dwFontSize.Y = 16;
 
-    // Очистка области под таблицу с запасом
-    HBRUSH hBrush = CreateSolidBrush(RGB(12, 12, 12));
-    RECT rect = { pindx - 5, pindy - 25, pindx + MCOL * cellW + 20, pindy + MROW * cellH + 20 };
-    FillRect(hdc, &rect, hBrush);
-    DeleteObject(hBrush);
+    int cellW = 7 * confi.dwFontSize.X;
+    int cellH = 2 * confi.dwFontSize.Y;
+    int tableW = (nCol + 1) * cellW;
+    int tableH = (nRow + 1) * cellH;
 
-    SetTextColor(hdc, RGB(255, 255, 255));
+    // Очистка области под максимальный размер таблицы (на случай смены размеров)
+    HBRUSH hClear = CreateSolidBrush(RGB(12, 12, 12));
+    RECT clearRect = { pindx - 5, pindy - 5, pindx + (MCOL + 1) * cellW + 15, pindy + (MROW + 1) * cellH + 45 };
+    FillRect(hdc, &clearRect, hClear);
+    DeleteObject(hClear);
+
+    // Заголовок таблицы
+    HFONT hfont = CreateFontA(28, 0, 0, 0, FW_NORMAL, false, false, false, RUSSIAN_CHARSET,
+        OUT_OUTLINE_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY, VARIABLE_PITCH,
+        "Times New Roman");
+    HFONT holdfont = (HFONT)SelectObject(hdc, hfont);
+
+    SetTextColor(hdc, RGB(0, 255, 255));
     SetBkMode(hdc, TRANSPARENT);
-    TextOutA(hdc, pindx, pindy - 20, pstitle.c_str(), (int)pstitle.length());
+    TextOutA(hdc, pindx, pindy, pstitle.c_str(), (int)pstitle.length());
+    SelectObject(hdc, holdfont);
+    DeleteObject(hfont);
 
-    HPEN hPen = CreatePen(PS_SOLID, 1, RGB(200, 200, 200));
-    SelectObject(hdc, hPen);
+    int indentY = pindy + 32;
+    int indentX = pindx;
 
-    // Рисуем горизонтальные линии (по nRow)
-    for (int r = 0; r <= nRow; r++) {
-        MoveToEx(hdc, pindx, pindy + r * cellH, NULL);
-        LineTo(hdc, pindx + nCol * cellW, pindy + r * cellH);
+    // Тёмно-серый фон и белая рамка
+    HPEN hpen = CreatePen(PS_SOLID, 2, RGB(255, 255, 255));
+    LOGBRUSH lgbr{ PS_SOLID, RGB(54, 54, 54), 0 };
+    HBRUSH hbrush = CreateBrushIndirect(&lgbr);
+    HBRUSH oldbrush = (HBRUSH)SelectObject(hdc, hbrush);
+    HPEN oldpen = (HPEN)SelectObject(hdc, hpen);
+
+    Rectangle(hdc, indentX, indentY, indentX + tableW, indentY + tableH);
+
+    // Сетка таблицы (по nRow и nCol)
+    for (int i = 1; i <= nRow; i++) {
+        MoveToEx(hdc, indentX, indentY + i * cellH, NULL);
+        LineTo(hdc, indentX + tableW, indentY + i * cellH);
+    }
+    for (int j = 1; j <= nCol; j++) {
+        MoveToEx(hdc, indentX + j * cellW, indentY, NULL);
+        LineTo(hdc, indentX + j * cellW, indentY + tableH);
     }
 
-    // Рисуем вертикальные линии (по nCol)
-    for (int c = 0; c <= nCol; c++) {
-        MoveToEx(hdc, pindx + c * cellW, pindy, NULL);
-        LineTo(hdc, pindx + c * cellW, pindy + nRow * cellH);
+    SIZE sz{};
+    char txt[32]{};
+    int ny = indentY;
+
+    // Заголовки столбцов C1..Cn (голубой цвет, по центру)
+    SetTextColor(hdc, RGB(0, 255, 255));
+    for (int j = 0; j < nCol; j++) {
+        int nx = indentX + (j + 1) * cellW;
+        sprintf_s(txt, "C%d", j + 1);
+        GetTextExtentPoint32A(hdc, txt, (int)strlen(txt), &sz);
+        TextOutA(hdc, nx + (cellW - sz.cx) / 2, ny + (cellH - sz.cy) / 2, txt, (int)strlen(txt));
     }
 
-    // Выводим числа в ячейки (до nRow и nCol)
-    char buf[32];
-    for (int r = 0; r < nRow; r++) {
-        for (int c = 0; c < nCol; c++) {
-            sprintf_s(buf, "%.2f", nMatrix[r][c]);
-            TextOutA(hdc, pindx + c * cellW + 8, pindy + r * cellH + 7, buf, (int)strlen(buf));
+    // Заголовки строк R1..Rn и значения элементов (белый цвет, по центру)
+    for (int i = 0; i < nRow; i++) {
+        SetTextColor(hdc, RGB(0, 255, 255));
+        sprintf_s(txt, "R%d", i + 1);
+        GetTextExtentPoint32A(hdc, txt, (int)strlen(txt), &sz);
+        TextOutA(hdc, indentX + (cellW - sz.cx) / 2, ny + (i + 1) * cellH + (cellH - sz.cy) / 2, txt, (int)strlen(txt));
+
+        SetTextColor(hdc, RGB(255, 255, 255));
+        for (int j = 0; j < nCol; j++) {
+            int nx = indentX + (j + 1) * cellW;
+            sprintf_s(txt, "%.2f", nMatrix[i][j]);
+            GetTextExtentPoint32A(hdc, txt, (int)strlen(txt), &sz);
+            TextOutA(hdc, nx + (cellW - sz.cx) / 2, ny + (i + 1) * cellH + (cellH - sz.cy) / 2, txt, (int)strlen(txt));
         }
     }
 
-    DeleteObject(hPen);
-    ReleaseDC(hwnd, hdc);
+    SelectObject(hdc, oldpen);
+    SelectObject(hdc, oldbrush);
+    DeleteObject(hpen);
+    DeleteObject(hbrush);
+    ReleaseDC(consoleWnd, hdc);
 }
 
 void task_4() {
@@ -129,9 +95,9 @@ void task_4() {
          << "расположенных после строки с единственным максимальным элементом, их квадратами.\n\n";
 
     MATRIX M;
-    // Координаты для отрисовки таблиц (подбери при необходимости под размер окна)
-    int x1 = 450, y1 = 100;
-    int x2 = 450, y2 = 350;
+    // Координаты: левая и правая таблицы рядом, чтобы не перекрывать текст
+    int x1 = 30,  y1 = 180;
+    int x2 = 420, y2 = 180;
 
     if (M.InputMatrFromKb(x1, y1) == 0) {
         cout << "\nВвод прерван пользователем.\n";
@@ -156,7 +122,9 @@ void task_4() {
         }
     }
 
-    cout << "\nМаксимальный элемент: " << maxVal << " (встречается раз: " << countMax << ")\n";
+    // Опускаем курсор ниже таблиц, чтобы текст результата не залез на рисунок
+    SetCursorPosition(26, 0);
+    cout << "Максимальный элемент: " << maxVal << " (встречается раз: " << countMax << ")\n";
 
     if (countMax > 1) {
         cout << "Максимум не единственный. Матрица остается без изменений.\n";
