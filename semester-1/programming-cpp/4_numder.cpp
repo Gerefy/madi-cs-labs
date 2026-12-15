@@ -1,9 +1,235 @@
+#include <iostream>
+#include <iomanip>
+#include <cmath>
+#include <limits>
+#include <string>
+#include <algorithm>
+#include <windows.h>
+#include <conio.h>
+#include <clocale>
+#include <cstdlib>
+
+using namespace std;
+
 #define MROW 5
 #define MCOL 5
 #define PAUSE _getch()
 #define ClearCin cin.clear(); cin.ignore(numeric_limits<streamsize>::max(), '\n')
 
-// Вспомогательные функции работы с курсором из лекции
+enum ConsoleColor {
+    BLACK = 0, BLUE = 1, GREEN = 2, CYAN = 3,
+    RED = 4, PURPLE = 5, YELLOW = 6, WHITE = 7,
+    GRAY = 8, LIGHT_BLUE = 9, LIGHT_GREEN = 10,
+    LIGHT_CYAN = 11, LIGHT_RED = 12, LIGHT_PURPLE = 13,
+    LIGHT_YELLOW = 14, LIGHT_WHITE = 15
+};
+
+void setColor(int textColor, int backgroundColor = BLACK) {
+    HANDLE hConsole = GetStdHandle(STD_OUTPUT_HANDLE);
+    SetConsoleTextAttribute(hConsole,
+        static_cast<WORD>((backgroundColor << 4) | textColor));
+}
+
+void clearScreen() {
+    system("cls");
+}
+
+void waitForKey() {
+    cout << "\n";
+    setColor(LIGHT_WHITE, BLUE);
+    cout << "  Нажмите любую кнопку, чтобы продолжить  ";
+    setColor(WHITE, BLACK);
+    _getch();
+    clearScreen();
+}
+
+void showMenu() {
+    clearScreen();
+    setColor(LIGHT_RED, BLACK);
+    cout << "             МЕНЮ ПРИЛОЖЕНИЯ\n\n";
+    setColor(LIGHT_WHITE, BLACK);
+    cout << "  0 - Информация о программисте\n";
+    cout << "  1 - Задание 1\n";
+    cout << "  2 - Задание 2\n";
+    cout << "  3 - Задание 3\n";
+    cout << "  4 - Задание 4\n";
+    cout << "  ESC - Выход из программы\n";
+    setColor(LIGHT_YELLOW, BLUE);
+    cout << "  Нажмите клавишу для выполнения функции  ";
+    setColor(LIGHT_WHITE, BLACK);
+    cout << "\n\n";
+}
+
+double readDouble(const string& prompt) {
+    double value;
+    while (true) {
+        cout << prompt;
+        if (cin >> value && isfinite(value)) {
+            return value;
+        }
+        cout << "Ошибка ввода. Введите корректное число.\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+}
+
+void task_2_1() {
+    cout << "\nЛабораторная работа. Вариант 7. Задание 2.1\n";
+    cout << "Даны a, b, d.\n";
+    cout << "Если d < a < 15.3: x = 2*a^2 - 3*b^3, y = a - d, k = 1.\n";
+    cout << "Иначе: x = sqrt(a - b) + d, y = 10.5*b, k = 2.\n\n";
+
+    double a = readDouble("Введите a = ");
+    double b = readDouble("Введите b = ");
+    double d = readDouble("Введите d = ");
+
+    double x = 0.0, y = 0.0;
+    int k = 0;
+
+    if (d < a && a < 15.3) {
+        double p1 = 2.0 * pow(a, 2);
+        double p2 = 3.0 * pow(b, 3);
+
+        x = p1 - p2;
+        y = a - d;
+        k = 1;
+
+        cout << "\nВыбрана первая ветка.\n";
+        cout << "2*a^2 = " << p1 << '\n';
+        cout << "3*b^3 = " << p2 << '\n';
+    } else {
+        double underRoot = a - b;
+
+        cout << "\nВыбрана вторая ветка.\n";
+        cout << "Подкоренное выражение a - b = " << underRoot << '\n';
+
+        if (underRoot < 0.0) {
+            cout << "Ошибка: нельзя извлечь квадратный корень из отрицательного числа.\n";
+            return;
+        }
+
+        x = sqrt(underRoot) + d;
+        y = 10.5 * b;
+        k = 2;
+    }
+
+    cout << "\nРезультат:\n";
+    cout << "x = " << x << '\n';
+    cout << "y = " << y << '\n';
+    cout << "k = " << k << "\n";
+}
+
+void task_2_2() {
+    cout << "\nЛабораторная работа. Вариант 7. Задание 2.2\n";
+    cout << "Проверка трех чисел на последовательные члены геометрической прогрессии.\n\n";
+
+    double x1 = readDouble("Введите x1 = ");
+    double x2 = readDouble("Введите x2 = ");
+    double x3 = readDouble("Введите x3 = ");
+
+    double left = x2 * x2;
+    double right = x1 * x3;
+    double difference = fabs(left - right);
+    double q = 0.0;
+
+    double scale = max({1.0, fabs(left), fabs(right)});
+    bool hasZero = (x1 == 0.0 || x2 == 0.0 || x3 == 0.0);
+    bool isProgression = !hasZero && difference <= 1e-12 * scale;
+
+    cout << "\nx2^2 = " << left << '\n';
+    cout << "x1*x3 = " << right << '\n';
+    cout << "Разность = " << difference << '\n';
+
+    if (isProgression) {
+        q = x2 / x1;
+        cout << "\nЧисла являются последовательными членами геометрической прогрессии.\n";
+        cout << "Знаменатель q = " << q << '\n';
+    } else {
+        if (hasZero) {
+            q = 0.0;
+            cout << "\nОбнаружен нулевой член. Знаменатель q обнулён: q = 0.\n";
+        }
+        cout << "Числа не являются последовательными членами геометрической прогрессии "
+                "с ненулевыми членами.\n";
+    }
+}
+
+double sumArray(const double arr[], int size) {
+    double sum = 0.0;
+    for (int i = 0; i < size; ++i) {
+        sum += arr[i];
+    }
+    return sum;
+}
+
+void task_3_2() {
+    cout << "\nЛабораторная работа. Вариант 7. Задание 3.2\n";
+    cout << "Ввод массивов f[14] и l[7].\n\n";
+
+    double f[14], l[7], d[7];
+
+    cout << "Введите 14 элементов массива f:\n";
+    for (int i = 0; i < 14; ++i) {
+        f[i] = readDouble("f[" + to_string(i + 1) + "] = ");
+    }
+
+    cout << "\nВведите 7 элементов массива l:\n";
+    for (int i = 0; i < 7; ++i) {
+        l[i] = readDouble("l[" + to_string(i + 1) + "] = ");
+    }
+
+    double sumF = sumArray(f, 14);
+    double sumL = sumArray(l, 7);
+
+    if (l[0] == 0.0) {
+        cout << "\nОшибка: l[1] равен нулю, деление невозможно.\n";
+        return;
+    }
+
+    double S1 = (sumF - sumL) / l[0];
+
+    if (S1 == 0.0) {
+        cout << "\nОшибка: S1 равен нулю, деление невозможно.\n";
+        return;
+    }
+
+    for (int i = 0; i < 7; ++i) {
+        d[i] = l[i] / S1;
+    }
+
+    double averageF = sumF / 14.0;
+    double averageL = sumL / 7.0;
+    double Sfl = fabs(averageF - averageL);
+
+    int minIndex = 0;
+    int maxIndex = 0;
+
+    for (int i = 1; i < 7; ++i) {
+        if (d[i] < d[minIndex]) minIndex = i;
+        if (d[i] > d[maxIndex]) maxIndex = i;
+    }
+
+    cout << "\nСумма массива f = " << sumF << '\n';
+    cout << "Сумма массива l = " << sumL << '\n';
+    cout << "S1 = " << S1 << '\n';
+
+    cout << "Массив d до изменения: ";
+    for (double value : d) cout << value << ' ';
+    cout << "\nСреднее f = " << averageF << '\n';
+    cout << "Среднее l = " << averageL << '\n';
+    cout << "Sfl = " << Sfl << '\n';
+
+    cout << "Максимальный элемент d[" << maxIndex + 1 << "] = " << d[maxIndex] << '\n';
+    cout << "Минимальный элемент d[" << minIndex + 1 << "] = " << d[minIndex] << '\n';
+
+    d[maxIndex] -= Sfl;
+    d[minIndex] += Sfl;
+
+    cout << "\nИтоговый массив d: ";
+    for (double value : d) cout << value << ' ';
+    cout << '\n';
+}
+
 COORD GetCursorPosition() {
     CONSOLE_SCREEN_BUFFER_INFO csbi;
     GetConsoleScreenBufferInfo(GetStdHandle(STD_OUTPUT_HANDLE), &csbi);
@@ -21,7 +247,6 @@ void SPACEBACK(int count) {
     SetCursorPosition(crd.Y, crd.X);
 }
 
-// Структура матрицы со слайдов
 typedef struct _MATRIX {
     double nMatrix[MROW][MCOL]{};
     int nRow{}, nCol{};
@@ -30,7 +255,6 @@ typedef struct _MATRIX {
     void OutputMatrixGraf(string pstitle, int pindx, int pindy);
 } MATRIX;
 
-// Ввод матрицы с клавиатуры (со слайдов 6–7)
 int _MATRIX::InputMatrFromKb(int pindx, int pindy) {
     cout << "Введите данные матрицы " << MROW << "x" << MCOL << "\n";
     COORD crd = GetCursorPosition();
@@ -64,7 +288,6 @@ int _MATRIX::InputMatrFromKb(int pindx, int pindy) {
     return 0;
 }
 
-// Графический вывод матрицы в консоль через Windows GDI (со слайдов 2–5)
 void _MATRIX::OutputMatrixGraf(string pstitle, int pindx, int pindy) {
     HANDLE hwnd = GetStdHandle(STD_OUTPUT_HANDLE);
     HWND consoleWnd = GetConsoleWindow();
@@ -106,7 +329,6 @@ void _MATRIX::OutputMatrixGraf(string pstitle, int pindx, int pindy) {
 
     Rectangle(hdc, indentX, indentY, indentX + tableW, indentY + tableH);
 
-    // Сетка таблицы
     for (int i = 1; i <= MROW; i++) {
         MoveToEx(hdc, indentX, indentY + i * cellH, NULL);
         LineTo(hdc, indentX + tableW, indentY + i * cellH);
@@ -121,7 +343,6 @@ void _MATRIX::OutputMatrixGraf(string pstitle, int pindx, int pindy) {
     char txt[30]{};
     int ny = indentY;
 
-    // Заголовки столбцов C1..C5
     SetTextColor(hdc, RGB(0, 255, 255));
     for (int j = 0; j < MCOL; j++) {
         int nx = indentX + (j + 1) * cellW;
@@ -130,7 +351,6 @@ void _MATRIX::OutputMatrixGraf(string pstitle, int pindx, int pindy) {
         TextOutA(hdc, nx + (cellW - sz.cx) / 2, ny + (cellH - sz.cy) / 2, txt, (int)strlen(txt));
     }
 
-    // Заголовки строк R1..R5 и значения элементов
     for (int i = 0; i < MROW; i++) {
         SetTextColor(hdc, RGB(0, 255, 255));
         sprintf_s(txt, "R%d", i + 1);
@@ -153,7 +373,6 @@ void _MATRIX::OutputMatrixGraf(string pstitle, int pindx, int pindy) {
     ReleaseDC(consoleWnd, hdc);
 }
 
-// Задание 4 (Вариант 7)
 int task_4() {
     cout << "Лабораторная работа. Вариант 7. Задание 4\n";
     cout << "Замена отрицательных элементов в строках после максимума их квадратами.\n\n";
@@ -165,7 +384,6 @@ int task_4() {
         return -1;
     }
 
-    // Поиск максимального элемента и его позиции
     double mmax = matr.nMatrix[0][0];
     int maxRow = 0, maxCol = 0;
 
@@ -179,7 +397,6 @@ int task_4() {
         }
     }
 
-    // Формируем новую матрицу по условию варианта 7
     newmatr = matr;
     for (int r = 0; r < MROW; r++) {
         for (int c = 0; c < MCOL; c++) {
@@ -192,10 +409,61 @@ int task_4() {
     cout << "\nМаксимальный элемент = " << mmax
          << " (строка " << maxRow + 1 << ", столбец " << maxCol + 1 << ")\n";
 
-    // Рисуем вторую таблицу ниже первой
     newmatr.OutputMatrixGraf("Новая матрица", 200, 380);
 
-    // Опускаем курсор ниже таблиц, чтобы сообщение waitForKey() не залезло на рисунок
     SetCursorPosition(26, 0);
+    return 0;
+}
+
+int main() {
+    SetConsoleCP(1251);
+    SetConsoleOutputCP(1251);
+    setlocale(LC_ALL, "Russian");
+
+    char choice = 0;
+
+    do {
+        showMenu();
+        choice = static_cast<char>(_getch());
+
+        switch (choice) {
+        case '0':
+            clearScreen();
+            setColor(LIGHT_CYAN, BLACK);
+            cout << "Информация о программисте:\n\n";
+            setColor(LIGHT_WHITE, BLACK);
+            cout << "Выполнил: Меркушин Дмитрий Алексеевич\n";
+            cout << "Группа: 1бИТСн3\n";
+            cout << "Вариант: 7\n";
+            waitForKey();
+            break;
+        case '1':
+            clearScreen();
+            task_2_1();
+            waitForKey();
+            break;
+        case '2':
+            clearScreen();
+            task_2_2();
+            waitForKey();
+            break;
+        case '3':
+            clearScreen();
+            task_3_2();
+            waitForKey();
+            break;
+        case '4':
+            clearScreen();
+            task_4();
+            waitForKey();
+            break;
+        case 27:
+            clearScreen();
+            cout << "Выход из программы.\n";
+            break;
+        }
+    } while (choice != 27);
+
+    setColor(WHITE, BLACK);
     return 0;
 }
